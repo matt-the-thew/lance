@@ -1,5 +1,6 @@
 use clap::Parser;
-use curl::easy::{Easy2, Handler, WriteError};
+use reqwest;
+use serde_json;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -7,30 +8,13 @@ struct Args {
     name: String,
 }
 
-struct Collector(Vec<u8>);
+async fn make_request(req_url: &str) -> Result<(), reqwest::Error> {
+    // can add indicatif spinner bar to this eventually
+    let res = reqwest::get(req_url).await?;
+    let body = res.text().await?;
 
-impl Handler for Collector {
-    fn write(&mut self, data: &[u8]) -> Result<usize, WriteError> {
-        self.0.extend_from_slice(data);
-        Ok(data.len())
-    }
-}
-
-fn make_request(req_url: &str) {
-    let mut easy = Easy2::new(Collector(Vec::new()));
-    easy.get(true).unwrap();
-    easy.url(&req_url).unwrap();
-    easy.perform().unwrap();
-
-    assert_eq!(
-        easy.response_code().unwrap(),
-        200,
-        "Expected result code 200, received {}",
-        easy.response_code().unwrap()
-    );
-    let contents = easy.get_ref();
-    // Print request result DEBUG
-    println!("{}", String::from_utf8_lossy(&contents.0));
+    println!("body: {}", serde_json::to_string_pretty(&body).unwrap());
+    Ok(())
 }
 
 fn one_line_address_req(address: &str) {
@@ -45,7 +29,11 @@ fn one_line_address_req(address: &str) {
 
 // Required format: Unique ID, Street Addr., City, State, ZIP
 
-fn main() {
+#[tokio::main]
+async fn main() -> Result<(), reqwest::Error> {
     // Find Lat/lng of U.S.'s largest ball of twine
-    one_line_address_req("719 Wisconsin St, Cawker City, KS 67430");
+    make_request(
+        "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=4&format=json&address=5439%20Fairegrange%20Drive%2C%20Agoura%20Hills%2C%20CA%2C%2091301",
+    ).await?;
+    Ok(())
 }
