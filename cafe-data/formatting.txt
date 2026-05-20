@@ -1,0 +1,4 @@
+The US Census Geocoding service provides batch geocoding.
+It needs to be in a specific format. That format is:
+
+Unique ID, Street Addr., City, State, ZIP
